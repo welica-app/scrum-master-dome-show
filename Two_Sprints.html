@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Two Sprints</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;max-width:880px;margin:0 auto;padding:20px 18px 60px;color:#20242e;background:#f6f7fa}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:21px;margin:26px 0 6px}p{margin:6px 0 12px;max-width:68ch}
+.ok{color:#23633b;font-weight:600}.box{background:#fff;border:1px solid #ccd2de;border-radius:8px;padding:14px 18px;margin:12px 0}
+label{display:block;margin:0 0 14px;font-weight:600}select{font:inherit;font-weight:400;display:block;margin-top:4px;padding:6px 8px;border:1px solid #78829a;border-radius:5px;background:#fff8d6;max-width:100%}
+button{font:inherit;font-weight:600;padding:8px 16px;border:0;border-radius:6px;background:#2b3a67;color:#fff;cursor:pointer}
+.scroll{overflow-x:auto}table{border-collapse:collapse;background:#fff}th,td{border:1px solid #ccd2de;padding:7px 12px;text-align:left}.n{text-align:right}[hidden]{display:none!important}.msg{color:#8a2f13;font-weight:600;min-height:1.5em}
+</style></head><body>
+<h1>Two Sprints</h1>
+<p class="ok" id="works" hidden>This page works.</p>
+<p>The page starts with the eleven open things of day 60. It plays the next two Sprints 300 times with your rule, and 300 times in today's way. Both have the same luck. Then it shows the averages.</p>
+<p>In the first week of the second Sprint, the dome is closed.</p>
+<div class="box"><h2 style="margin-top:0">Your rule</h2>
+<label>How many things may be open at the same time?<select id="limit"><option value="">Choose</option></select></label>
+<label>What does a developer do who is free?<select id="free"><option value="">Choose</option>
+<option value="begin">Begins something new, if the limit allows it. Else has nothing to do.</option>
+<option value="help">Begins something new, if the limit allows it. Else helps a thing in the line for the dome.</option>
+<option value="first">Helps a thing in the line for the dome. Begins something new only if none needs help.</option>
+<option value="more">Begins something new. On the first day, everybody begins one thing more.</option></select></label>
+<label>How many developers? (Simon decides this.)<select id="people"><option>4</option><option>5</option></select></label>
+<label>How many mornings a week in the dome? (Simon decides this.)<select id="dome"><option>3</option><option>4</option></select></label>
+<button id="go">Play two Sprints</button><p class="msg" id="m" role="status"></p></div>
+<section id="res" hidden><h2>What came of it</h2><div class="scroll" id="t"></div>
+<p>"In 9 of 10" means: in 270 of the 300 plays, the number lies between these two.</p>
+<h2>All your plays</h2><p>Each play is one line. Copy the lines that you need into your logbook.</p><div class="scroll" id="log"></div>
+<h2>If the made-up numbers are wrong</h2><p>If old and new things both passed 70 times in 100, today's way and a limit of 5 with help would finish about the same number: 6.3 each.</p></section>
+<h2>What this page does, and what it leaves out</h2>
+<p>It follows the steps in The_house.pdf. "Helps" means: the developer takes one of the first three things in the line. If its last work is more than three days ago, they open it in today's show and put right what has moved. That takes two days.</p>
+<p>These two numbers are made up. Of 100 tries up to five days after the last work, 85 pass. Of 100 later tries, 30 pass. They are close to the 35 tries in your workbook.</p>
+<p>It leaves out holidays, illness, quarrels, and things that are much bigger than others.</p>
+<script>
+const $=i=>document.getElementById(i),BOARD=[{"id":25,"owner":1,"state":"line","left":0,"fit":53,"lined":53,"help":0,"last":53,"begun":30},{"id":29,"owner":2,"state":"line","left":0,"fit":54,"lined":54,"help":0,"last":54,"begun":38},{"id":30,"owner":1,"state":"line","left":0,"fit":59,"lined":59,"help":0,"last":59,"begun":39},{"id":32,"owner":0,"state":"line","left":0,"fit":58,"lined":58,"help":0,"last":58,"begun":42},{"id":33,"owner":2,"state":"line","left":0,"fit":54,"lined":54,"help":0,"last":54,"begun":44},{"id":34,"owner":3,"state":"line","left":0,"fit":55,"lined":55,"help":0,"last":55,"begun":47},{"id":35,"owner":0,"state":"line","left":0,"fit":59,"lined":59,"help":0,"last":59,"begun":49},{"id":36,"owner":1,"state":"build","left":1,"fit":0,"lined":0,"help":0,"last":57,"begun":50},{"id":37,"owner":2,"state":"build","left":1,"fit":0,"lined":0,"help":0,"last":59,"begun":52},{"id":38,"owner":3,"state":"check","left":1,"fit":58,"lined":0,"help":0,"last":58,"begun":55},{"id":39,"owner":0,"state":"build","left":3,"fit":0,"lined":0,"help":0,"last":59,"begun":56}];
+const RATE={fresh:.85,old:.30};
+for(let i=1;i<=14;i++)$('limit').add(new Option(i,i));$('limit').add(new Option('No limit',99));
+function dice(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function play(rule,seed,closed=[70,71,72,73,74],rate=RATE){
+  const things=BOARD.map(x=>({...x})),luck=dice(seed*7919+13),size=dice(seed*104729+77),out={done:[0,0],pass:[0,0],tries:[0,0],idle:0,empty:0};
+  const open=()=>things.filter(x=>x.state!=='done'),byLine=()=>open().filter(x=>x.state==='line').sort((a,b)=>a.lined-b.lined||a.id-b.id);
+  const begin=(o,d)=>{const x={id:things.length+100,owner:o,state:'build',left:4+Math.floor(size()*4),fit:0,lined:0,help:0,last:-1,begun:d};things.push(x);return x};
+  if(rule.free==='more')for(let o=0;o<rule.people;o++)begin(o,60);
+  for(let d=60;d<90;d++){
+    const later=d>=80,s=d<70?0:1,w=d%5;
+    if((w>=1&&w<=3||w===0&&rule.dome===4)&&!closed.includes(d)){
+      const u=luck(),x=byLine().find(x=>x.lined<d);
+      if(x){const ok=u<(d-x.fit<=5?rate.fresh:rate.old);if(!later){out.tries[s]++;if(ok)out.done[s]++}
+        if(ok)x.state='done';else{x.state='fix';x.left=2}}
+      else if(later)out.empty++;
+    }
+    for(let k=0;k<rule.people;k++){if(!work((k+d%rule.people)%rule.people,d)&&!later)out.idle++}
+    if(d===79)out.open=open().length;
+  }
+  function act(x,d){x.last=d;x.left--;if(x.left<=0){x.fit=d;if(x.state==='build'){x.state='check';x.left=1}else{x.state='line';x.lined=d}}return true}
+  function help(d){for(const x of byLine().slice(0,3))if(d-x.fit>3){x.last=d;x.help++;if(x.help>=2){x.help=0;x.fit=d}return true}return false}
+  function work(o,d){
+    const O=open(),mine=O.filter(x=>x.owner===o),f=rule.free,helps=f==='help'||f==='first';let x;
+    if(x=mine.find(x=>x.state==='fix'&&x.last!==d))return act(x,d);
+    if(x=mine.find(x=>x.state==='build'))return act(x,d);
+    if(x=[...O].sort((a,b)=>a.begun-b.begun).find(x=>x.state==='check'&&x.owner!==o&&x.last<d-(helps?0:1)))return act(x,d);
+    if(f==='first'&&help(d))return true;
+    if(O.length<rule.limit)return act(begin(o,d),d);
+    return helps&&help(d);
+  }
+  return out;
+}
+const TODAY={limit:99,free:'begin',people:4,dome:3};
+function many(rule,closed,rate){
+  const R=[];for(let i=1;i<=300;i++)R.push(play(rule,i,closed,rate));
+  const m=f=>R.reduce((a,r)=>a+f(r),0)/300,F=R.map(r=>r.done[0]+r.done[1]).sort((a,b)=>a-b);
+  return{s1:m(r=>r.done[0]),s2:m(r=>r.done[1]),all:m(r=>r.done[0]+r.done[1]),low:F[15],high:F[284],t1:m(r=>r.tries[0]),t2:m(r=>r.tries[1]),open:m(r=>r.open),idle:m(r=>r.idle),empty:m(r=>r.empty)};
+}
+const one=x=>x.toFixed(1),table=(h,R,t=0)=>'<table><tr>'+h.map((x,i)=>`<th${i>t?' class="n"':''}>${x}</th>`).join('')+'</tr>'+R.map(r=>'<tr>'+r.map((x,i)=>`<td${i>t?' class="n"':''}>${x}</td>`).join('')+'</tr>').join('')+'</table>';
+const NAME={begin:'free: begins or waits',help:'free: begins, else helps',first:'free: helps first',more:'everybody begins one more'},lines=[];
+$('go').onclick=()=>{
+  if(!$('limit').value||!$('free').value){$('m').textContent='Choose an answer for the first two questions.';return}
+  const r={limit:+$('limit').value,free:$('free').value,people:+$('people').value,dome:+$('dome').value};
+  if(r.free==='more'&&r.limit<99){$('m').textContent='"Everybody begins one thing more" goes only with "No limit".';return}
+  if(r.free==='help'&&r.limit===99){$('m').textContent='With "No limit", this developer always begins something new and never helps. To play the help without a limit, choose "Helps a thing in the line for the dome. Begins something new only if none needs help."';return}
+  $('m').textContent='';const a=many(TODAY),b=many(r),row=(n,f)=>[n,f(a),f(b)];
+  $('t').innerHTML=table(['Average of 300 plays',"Today's way",'Your rule'],[
+    row('Things finished in the first Sprint',x=>one(x.s1)),row('Tries in the dome in the first Sprint',x=>one(x.t1)),
+    row('Things finished in the second Sprint',x=>one(x.s2)),row('Tries in the dome in the second Sprint',x=>one(x.t2)),
+    row('<b>Things finished in both Sprints</b>',x=>`<b>${one(x.all)}</b>`),row('The same, in 9 of 10 plays',x=>`${x.low} to ${x.high}`),
+    row('Things still open at the end',x=>one(x.open)),
+    row('Working days on which a developer had nothing to do, all developers together',x=>one(x.idle)+' of '+20*(x===a?4:r.people)),
+    row('Empty dome mornings in the Sprint after that, if the rule stays',x=>one(x.empty))]);
+  lines.push([lines.length+1,`${r.limit<99?'limit '+r.limit:'no limit'}, ${NAME[r.free]}, ${r.people} developers, ${r.dome} dome mornings`,one(b.all),one(b.open),one(b.idle)+' of '+20*r.people,one(b.empty)]);
+  $('log').innerHTML=table(['Play','Rule','Finished','Still open','Days with nothing to do','Empty mornings after'],[['','Today\'s way',one(a.all),one(a.open),one(a.idle)+' of 80',one(a.empty)],...lines],1);
+  $('res').hidden=false;
+};
+$('works').hidden=false;
+</script></body></html>
